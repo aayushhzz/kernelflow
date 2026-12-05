@@ -68,7 +68,10 @@ export class ProfileManager {
     return this.profiles.get(profileId);
   }
 
-  async spawnSubtask(profileId: string, opts: { mode: SubtaskMode }): Promise<SubtaskHandle> {
+  async spawnSubtask(
+    profileId: string,
+    opts: { mode: SubtaskMode; visual?: boolean },
+  ): Promise<SubtaskHandle> {
     const profile = this.profiles.get(profileId);
     if (!profile) {
       throw new KernelFlowError("PROFILE_NOT_FOUND", `Profile is not open: ${profileId}`);
@@ -76,6 +79,14 @@ export class ProfileManager {
     const subtask = await this.pool.spawn(profile.session, opts);
     this.subtaskToProfile.set(subtask.id, profileId);
     return subtask;
+  }
+
+  getSubtask(subtaskId: string): SubtaskHandle | undefined {
+    return this.pool.get(subtaskId);
+  }
+
+  getProfileIdForSubtask(subtaskId: string): string | undefined {
+    return this.subtaskToProfile.get(subtaskId);
   }
 
   async closeSubtask(subtaskId: string, opts: CloseSubtaskOptions = {}): Promise<void> {

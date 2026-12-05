@@ -78,6 +78,7 @@ export class NetworkTap {
     const requestBody = tryParseJson(res.requestBody);
     const exchange: CapturedExchange = CapturedExchangeSchema.parse({
       method: res.method.toUpperCase(),
+      url: res.url,
       urlTemplate: normalizePath(res.url),
       gqlOperation: graphqlOperation(requestBody),
       status: res.status,

@@ -10,6 +10,16 @@ import {
 } from "../types.js";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const BLOCKED_RESOURCE_TYPES = new Set(["image", "font", "media"]);
+const BLOCKED_EXTENSIONS = /\.(?:png|jpe?g|gif|webp|svg|ico|bmp|avif|woff2?|ttf|otf|eot|mp4|webm|mp3|ogg|wav)(?:\?|$)/i;
+const KNOWN_AD_HOSTS = [
+  "doubleclick.net",
+  "googlesyndication.com",
+  "google-analytics.com",
+  "adservice.google.com",
+  "ads.twitter.com",
+  "googletagmanager.com",
+];
 
 function isMutatingRequest(req: InterceptedRequest): boolean {
   if (MUTATING_METHODS.has(req.method.toUpperCase())) {
@@ -30,20 +40,41 @@ function isMutatingRequest(req: InterceptedRequest): boolean {
   return false;
 }
 
+export function isBlockedResource(req: InterceptedRequest): boolean {
+  if (req.resourceType && BLOCKED_RESOURCE_TYPES.has(req.resourceType.toLowerCase())) {
+    return true;
+  }
+  try {
+    const parsed = new URL(req.url);
+    if (BLOCKED_EXTENSIONS.test(parsed.pathname)) {
+      return true;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (KNOWN_AD_HOSTS.some((ad) => host === ad || host.endsWith(`.${ad}`))) {
+      return true;
+    }
+  } catch {
+    if (BLOCKED_EXTENSIONS.test(req.url)) return true;
+  }
+  return false;
+}
+
 export interface SpawnSubtaskOptions {
   mode: SubtaskMode;
+  visual?: boolean;
 }
 
 export interface SubtaskHandle {
   readonly id: string;
   readonly sessionId: string;
   readonly mode: SubtaskMode;
+  readonly visual: boolean;
   readonly page: PageHandle;
   readonly tap: NetworkTap;
 }
 
 interface InternalSubtask extends SubtaskHandle {
-  removeInterceptor?: () => Promise<void>;
+  removeInterceptors: Array<() => Promise<void>>;
 }
 
 export class SubtaskPool {
@@ -57,12 +88,21 @@ export class SubtaskPool {
 
   async spawn(session: SessionHandle, opts: SpawnSubtaskOptions): Promise<SubtaskHandle> {
     const page = await this.provider.newPage(session);
-    let removeInterceptor: (() => Promise<void>) | undefined;
+    const visual = opts.visual ?? false;
+    const removeInterceptors: Array<() => Promise<void>> = [];
+
+    if (!visual) {
+      const removeResBlock = await page.addRequestInterceptor((req) =>
+        isBlockedResource(req) ? "abort" : "continue",
+      );
+      removeInterceptors.push(removeResBlock);
+    }
 
     if (opts.mode === "read_only") {
-      removeInterceptor = await page.addRequestInterceptor((req) =>
+      const removeReadOnly = await page.addRequestInterceptor((req) =>
         isMutatingRequest(req) ? "abort" : "continue",
       );
+      removeInterceptors.push(removeReadOnly);
     }
 
     const tap = new NetworkTap(page);
@@ -71,9 +111,10 @@ export class SubtaskPool {
       id,
       sessionId: session.id,
       mode: opts.mode,
+      visual,
       page,
       tap,
-      removeInterceptor,
+      removeInterceptors,
     };
 
     this.subtasks.set(id, handle);
@@ -95,8 +136,8 @@ export class SubtaskPool {
     }
     this.subtasks.delete(subtaskId);
     handle.tap.detach();
-    if (handle.removeInterceptor) {
-      await handle.removeInterceptor();
+    for (const remove of handle.removeInterceptors) {
+      await remove();
     }
     await handle.page.close();
   }

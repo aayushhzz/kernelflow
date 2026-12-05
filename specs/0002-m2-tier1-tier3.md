@@ -1,6 +1,6 @@
 # Spec 0002: M2 — Tier 1 in-page fetch() promoter, Tier 3 pruned/delta snapshots
 
-Status: draft
+Status: done
 Depends on: 0001
 Source: Doc 1 §2 (network/endpointRegistry, snapshot/, router/threeTierRouter), §3 query/observeAndAct, §4 Milestone 2
 
@@ -29,14 +29,14 @@ observeAndAct(i: { subtaskId: string; goal?: string; action?: UiAction }): Promi
   agent sees a handle + pruned text. Stale `@eN` (SPA re-render) → re-snapshot and re-resolve once, then error.
 
 ## Acceptance Criteria
-- [ ] First query on the fixture app goes Tier 3; the second identical intent replays via in-page fetch with zero UI actions (test: packages/core/test/router.int.test.ts › "second query replays via tier1")
-- [ ] Endpoint returning 403 falls back to Tier 3 and records fallbackReason (test: packages/core/test/router.int.test.ts › "403 falls back to tier3")
-- [ ] Response that violates the inferred schema falls back and increments failures (test: packages/core/test/endpointRegistry.test.ts › "schema mismatch triggers fallback")
-- [ ] Registry round-trips to disk and is scoped per profileId (test: packages/core/test/endpointRegistry.test.ts › "persists per profile")
-- [ ] Pruned snapshot drops non-interactive nodes and assigns stable @eN refs (test: packages/core/test/axSnapshot.test.ts › "prunes and assigns refs")
-- [ ] Delta diff reports +added, -removed, ~changed lines (test: packages/core/test/deltaDiff.test.ts › "tree delta")
-- [ ] Stale ref re-snapshots once and resolves, or throws StaleRefError (test: packages/core/test/axSnapshot.test.ts › "stale ref recovery")
-- [ ] Images/fonts/media are blocked by default and allowed with visual:true (test: packages/core/test/router.int.test.ts › "resource blocking")
+- [x] First query on the fixture app goes Tier 3; the second identical intent replays via in-page fetch with zero UI actions (test: packages/core/test/router.int.test.ts › "second query replays via tier1")
+- [x] Endpoint returning 403 falls back to Tier 3 and records fallbackReason (test: packages/core/test/router.int.test.ts › "403 falls back to tier3")
+- [x] Response that violates the inferred schema falls back and increments failures (test: packages/core/test/endpointRegistry.test.ts › "schema mismatch triggers fallback")
+- [x] Registry round-trips to disk and is scoped per profileId (test: packages/core/test/endpointRegistry.test.ts › "persists per profile")
+- [x] Pruned snapshot drops non-interactive nodes and assigns stable @eN refs (test: packages/core/test/axSnapshot.test.ts › "prunes and assigns refs")
+- [x] Delta diff reports +added, -removed, ~changed lines (test: packages/core/test/deltaDiff.test.ts › "tree delta")
+- [x] Stale ref re-snapshots once and resolves, or throws StaleRefError (test: packages/core/test/axSnapshot.test.ts › "stale ref recovery")
+- [x] Images/fonts/media are blocked by default and allowed with visual:true (test: packages/core/test/router.int.test.ts › "resource blocking")
 
 ## Verify
 ```bash
@@ -49,3 +49,4 @@ bash harness/checks.sh
 
 ## Open Questions
 - Intent matching: is exact tag/keyword match acceptable for v1, or do we need embedding similarity?
+  - Resolved (2026-12-05): exact/keyword tag match for v1 (per Out of Scope: "keyword/tag match only here").

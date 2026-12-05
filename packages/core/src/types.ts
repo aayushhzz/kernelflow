@@ -9,7 +9,8 @@ export type KernelFlowErrorCode =
   | "PROFILE_NOT_FOUND"
   | "SUBTASK_NOT_FOUND"
   | "PROVIDER_ERROR"
-  | "INVALID_INPUT";
+  | "INVALID_INPUT"
+  | "STALE_REF";
 
 export class KernelFlowError extends Error {
   readonly code: KernelFlowErrorCode;
@@ -21,11 +22,22 @@ export class KernelFlowError extends Error {
   }
 }
 
+export class StaleRefError extends KernelFlowError {
+  readonly ref: RefId;
+
+  constructor(ref: RefId, message?: string) {
+    super("STALE_REF", message ?? `Element ref ${ref} is stale and could not be re-resolved`);
+    this.name = "StaleRefError";
+    this.ref = ref;
+  }
+}
+
 export interface InterceptedRequest {
   url: string;
   method: string;
   headers: Record<string, string>;
   postData: string | null;
+  resourceType?: string;
 }
 
 export interface NetworkResponseEvent {
@@ -74,6 +86,7 @@ export interface BrowserProvider {
 
 export const CapturedExchangeSchema = z.object({
   method: z.string(),
+  url: z.string().optional(),
   urlTemplate: z.string(),
   gqlOperation: z.string().nullable(),
   status: z.number().int(),
@@ -84,6 +97,7 @@ export const CapturedExchangeSchema = z.object({
 
 export interface CapturedExchange {
   method: string;
+  url?: string;
   urlTemplate: string;
   gqlOperation: string | null;
   status: number;
@@ -91,3 +105,69 @@ export interface CapturedExchange {
   responseJson: unknown;
   ts: number;
 }
+
+export type JsonSchemaType =
+  | "string"
+  | "number"
+  | "boolean"
+  | "null"
+  | "array"
+  | "object"
+  | "unknown";
+
+export interface JsonSchemaLike {
+  type: JsonSchemaType;
+  properties?: Record<string, JsonSchemaLike>;
+  required?: string[];
+  items?: JsonSchemaLike;
+}
+
+export interface EndpointEntry {
+  key: string;
+  method: string;
+  urlTemplate: string;
+  sampleUrl: string;
+  gqlOperation: string | null;
+  intentTags: string[];
+  schema: JsonSchemaLike;
+  samples: number;
+  lastOkAt: number;
+  failures: number;
+}
+
+export type RefId = `@e${number}`;
+
+export interface RefTarget {
+  ref: RefId;
+  role: string;
+  name: string;
+  selector?: string;
+  value?: string;
+}
+
+export interface AxNode {
+  role: string;
+  name?: string;
+  value?: string;
+  selector?: string;
+  children?: AxNode[];
+}
+
+export interface Snapshot {
+  handle: string;
+  refs: Record<RefId, RefTarget>;
+  text: string;
+  tokensEst: number;
+}
+
+export interface Delta {
+  added: string[];
+  removed: string[];
+  changed: string[];
+  text: string;
+}
+
+export type UiAction =
+  | { type: "click"; ref: RefId }
+  | { type: "fill"; ref: RefId; value: string }
+  | { type: "goto"; url: string };

@@ -24,7 +24,19 @@ export async function startFixtureApp(): Promise<FixtureApp> {
 
     if (method === "GET" && url === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      res.end("<!doctype html><html><body><h1>kernelflow fixture</h1></body></html>");
+      res.end(
+        `<!doctype html><html><body>` +
+          `<h1>kernelflow fixture</h1>` +
+          `<button id="load-item" onclick="fetch('/api/items/42').then(r=>r.json()).then(d=>{document.getElementById('out').textContent=d.name})">Load Item</button>` +
+          `<div id="out" role="status"></div>` +
+          `</body></html>`,
+      );
+      return;
+    }
+
+    if (method === "GET" && url === "/api/forbidden") {
+      res.writeHead(403, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "forbidden" }));
       return;
     }
 

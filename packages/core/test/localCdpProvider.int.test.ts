@@ -23,7 +23,7 @@ describe.skipIf(!hasChromium)("LocalCdpProvider integration", () => {
     const manager = new ProfileManager(provider);
 
     await manager.openProfile({ profileId: "int-profile" });
-    const ro = await manager.spawnSubtask("int-profile", { mode: "read_only" });
+    const ro = await manager.spawnSubtask("int-profile", { mode: "read_only", visual: true });
 
     try {
       await ro.page.goto(app.baseUrl);

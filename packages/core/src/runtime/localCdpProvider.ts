@@ -30,6 +30,7 @@ export function wrapPlaywrightPage(page: Page, id: string): PageHandle {
           method: req.method().toUpperCase(),
           headers: req.headers(),
           postData: req.postData(),
+          resourceType: req.resourceType(),
         });
         if (decision === "abort") {
           await route.abort("blockedbyclient");
