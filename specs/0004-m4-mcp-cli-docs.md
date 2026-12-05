@@ -1,6 +1,6 @@
 # Spec 0004: M4 — MCP server, CLI, Kernel pitch docs
 
-Status: draft
+Status: done
 Depends on: 0003
 Source: Doc 1 §2 (mcp-server, cli, docs), §4 Milestone 4
 
@@ -24,11 +24,11 @@ kernelflow bench ...   # delegates to packages/benchmarks (0005)
 ```
 
 ## Acceptance Criteria
-- [ ] MCP server lists exactly the six tools with valid input schemas (test: packages/mcp-server/test/server.test.ts › "lists six tools")
-- [ ] Invalid tool input returns an MCP error, not a crash (test: packages/mcp-server/test/server.test.ts › "rejects invalid input")
-- [ ] mutate over MCP in dry_run returns the preview; approve_mutation commits a held mutation (test: packages/mcp-server/test/server.test.ts › "mutate dry_run and approve")
-- [ ] CLI `mutate --dry-run` prints a payload diff and exits 0 against MockProvider (test: packages/cli/test/cli.test.ts › "dry-run prints diff")
-- [ ] README quickstart commands are executable as written (test: packages/cli/test/readme.test.ts › "readme commands parse")
+- [x] MCP server lists exactly the six tools with valid input schemas (test: packages/mcp-server/test/server.test.ts › "lists six tools")
+- [x] Invalid tool input returns an MCP error, not a crash (test: packages/mcp-server/test/server.test.ts › "rejects invalid input")
+- [x] mutate over MCP in dry_run returns the preview; approve_mutation commits a held mutation (test: packages/mcp-server/test/server.test.ts › "mutate dry_run and approve")
+- [x] CLI `mutate --dry-run` prints a payload diff and exits 0 against MockProvider (test: packages/cli/test/cli.test.ts › "dry-run prints diff")
+- [x] README quickstart commands are executable as written (test: packages/cli/test/readme.test.ts › "readme commands parse")
 
 ## Verify
 ```bash
@@ -42,3 +42,4 @@ bash harness/checks.sh
 
 ## Open Questions
 - Should HTTP transport be in v1 or stdio only?
+  - Resolved (2026-12-05): both stdio (default) and localhost-bound streamable HTTP (`--http [--port 3000]`) included in v1 per Objective.
