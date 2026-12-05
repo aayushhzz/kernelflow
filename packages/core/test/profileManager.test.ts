@@ -26,4 +26,30 @@ describe("ProfileManager", () => {
     await manager.closeProfile("acct-main", { saveChanges: true });
     expect(closeSpy).toHaveBeenCalledTimes(1);
   });
+
+  it("coalesces concurrent openProfile calls and keeps session open when flushProfile is false", async () => {
+    const provider = new MockProvider();
+    const openSpy = vi.spyOn(provider, "openSession");
+    const closeSpy = vi.spyOn(provider, "closeSession");
+
+    const manager = new ProfileManager(provider);
+    const [a, b] = await Promise.all([
+      manager.openProfile({ profileId: "concurrent-prof" }),
+      manager.openProfile({ profileId: "concurrent-prof" }),
+    ]);
+
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(a.session.id).toBe(b.session.id);
+
+    const s1 = await manager.spawnSubtask("concurrent-prof", { mode: "read_only" });
+    const s2 = await manager.spawnSubtask("concurrent-prof", { mode: "read_only" });
+
+    await manager.closeSubtask(s1.id, { flushProfile: false });
+    expect(closeSpy).toHaveBeenCalledTimes(0);
+    expect(manager.getProfile("concurrent-prof")).toBeDefined();
+
+    await manager.closeProfile("concurrent-prof", { saveChanges: false });
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(provider.getMockPage(s2.page.id).isClosed()).toBe(true);
+  });
 });

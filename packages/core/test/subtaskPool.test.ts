@@ -62,4 +62,34 @@ describe("SubtaskPool", () => {
 
     await pool.close(subtask.id);
   });
+
+  it("aborts PUT/PATCH/DELETE in read_only and allows POST in mutate_gated", async () => {
+    const provider = new MockProvider();
+    const session = await provider.openSession({ profileName: "methods-test" });
+    const pool = new SubtaskPool(provider);
+
+    const ro = await pool.spawn(session, { mode: "read_only" });
+    const roPage = provider.getMockPage(ro.page.id);
+    for (const method of ["PUT", "PATCH", "DELETE"]) {
+      const res = await roPage.simulateRequest({
+        url: "https://app.example.com/api/items/1",
+        method,
+      });
+      expect(res.aborted).toBe(true);
+      expect(res.dispatched).toBe(false);
+    }
+
+    const mg = await pool.spawn(session, { mode: "mutate_gated" });
+    const mgPage = provider.getMockPage(mg.page.id);
+    const postRes = await mgPage.simulateRequest({
+      url: "https://app.example.com/api/items",
+      method: "POST",
+      postData: JSON.stringify({ name: "ok" }),
+    });
+    expect(postRes.aborted).toBe(false);
+    expect(postRes.dispatched).toBe(true);
+
+    await pool.close(ro.id);
+    await pool.close(mg.id);
+  });
 });
