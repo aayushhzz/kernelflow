@@ -91,4 +91,70 @@ describe("EndpointRegistry", () => {
     expect(reg.validateResponse(entry.key, [{ id: "m3", likes: 1 }]).ok).toBe(true);
     expect(reg.validateResponse(entry.key, [{ id: "m4", likes: "bad" }]).ok).toBe(false);
   });
+
+  it("does not hijack unrelated multi-token intents on a single shared token", async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), "kf-reg-"));
+    dirs.push(dataDir);
+
+    const reg = new EndpointRegistry({ dataDir, profileId: "wiki" });
+    reg.promote(
+      {
+        method: "GET",
+        urlTemplate: "/api/rest_v1/page/summary/{id}",
+        gqlOperation: null,
+        status: 200,
+        requestBody: null,
+        responseJson: { title: "Web browser" },
+        ts: Date.now(),
+      },
+      { intent: "wikipedia page summary", sampleUrl: "https://en.wikipedia.org/api/rest_v1/page/summary/Web_browser" },
+    );
+
+    expect(reg.matchIntent("wikipedia opensearch")).toBeNull();
+    expect(reg.matchIntent("wikipedia page summary")?.urlTemplate).toBe("/api/rest_v1/page/summary/{id}");
+  });
+
+  it("handles heterogeneous tuple arrays and optional nested keys without false schema_mismatch", async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), "kf-reg-"));
+    dirs.push(dataDir);
+
+    const reg = new EndpointRegistry({ dataDir, profileId: "tuple-and-nested" });
+    const openSearch = reg.promote(
+      {
+        method: "GET",
+        urlTemplate: "/w/api.php",
+        gqlOperation: null,
+        status: 200,
+        requestBody: null,
+        responseJson: ["Web_browser", ["Web browser"], ["desc"], ["https://example.com"]],
+        ts: Date.now(),
+      },
+      { intent: "wikipedia opensearch", sampleUrl: "https://en.wikipedia.org/w/api.php?action=opensearch&search=Web_browser" },
+    );
+
+    expect(
+      reg.validateResponse(openSearch.key, ["Chromium", ["Chromium"], ["desc2"], ["https://example.org"]]).ok,
+    ).toBe(true);
+
+    const npmSearch = reg.promote(
+      {
+        method: "GET",
+        urlTemplate: "/-/v1/search",
+        gqlOperation: null,
+        status: 200,
+        requestBody: null,
+        responseJson: {
+          objects: [{ package: { name: "playwright", publisher: { username: "ms", trustedPublisher: true } } }],
+        },
+        ts: Date.now(),
+      },
+      { intent: "npm search packages", sampleUrl: "https://registry.npmjs.org/-/v1/search?text=playwright" },
+    );
+
+    expect(
+      reg.validateResponse(npmSearch.key, {
+        objects: [{ package: { name: "zod", publisher: { username: "colin" } } }],
+      }).ok,
+    ).toBe(true);
+  });
 });

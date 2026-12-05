@@ -32,8 +32,7 @@ const PersistedRegistrySchema = z.object({
 });
 
 function mergeSchemas(a: JsonSchemaLike, b: JsonSchemaLike): JsonSchemaLike {
-  if (a.type === "unknown") return b;
-  if (b.type === "unknown") return a;
+  if (a.type === "unknown" || b.type === "unknown") return { type: "unknown" };
   if (a.type !== b.type) return { type: "unknown" };
   if (a.type === "object" && b.type === "object") {
     const propsA = a.properties ?? {};
@@ -47,9 +46,11 @@ function mergeSchemas(a: JsonSchemaLike, b: JsonSchemaLike): JsonSchemaLike {
     return { type: "object", properties: mergedProps, required: mergedReq };
   }
   if (a.type === "array" && b.type === "array") {
+    if (!a.items) return { type: "array", items: b.items };
+    if (!b.items) return { type: "array", items: a.items };
     return {
       type: "array",
-      items: a.items && b.items ? mergeSchemas(a.items, b.items) : { type: "unknown" },
+      items: mergeSchemas(a.items, b.items),
     };
   }
   return a;
@@ -58,7 +59,7 @@ function mergeSchemas(a: JsonSchemaLike, b: JsonSchemaLike): JsonSchemaLike {
 export function inferSchema(value: unknown): JsonSchemaLike {
   if (value === null) return { type: "null" };
   if (Array.isArray(value)) {
-    if (value.length === 0) return { type: "array", items: { type: "unknown" } };
+    if (value.length === 0) return { type: "array" };
     let itemSchema = inferSchema(value[0]);
     for (let i = 1; i < value.length; i++) {
       itemSchema = mergeSchemas(itemSchema, inferSchema(value[i]));
@@ -75,12 +76,10 @@ export function inferSchema(value: unknown): JsonSchemaLike {
     case "object": {
       const obj = value as Record<string, unknown>;
       const properties: Record<string, JsonSchemaLike> = {};
-      const required: string[] = [];
       for (const [k, v] of Object.entries(obj)) {
         properties[k] = inferSchema(v);
-        required.push(k);
       }
-      return { type: "object", properties, required };
+      return { type: "object", properties, required: [] };
     }
     default:
       return { type: "unknown" };
@@ -228,9 +227,10 @@ export class EndpointRegistry {
       }
     }
 
-    // Fallback to highest keyword overlap
+    // Fallback to highest keyword overlap (require >=2 tokens for multi-token queries)
     const tokens = tokenize(normalized);
     if (tokens.length === 0) return null;
+    const minRequired = tokens.length === 1 ? 1 : Math.max(2, Math.ceil(tokens.length / 2));
 
     let best: EndpointEntry | null = null;
     let bestScore = 0;
@@ -240,7 +240,7 @@ export class EndpointRegistry {
       for (const t of tokens) {
         if (tagSet.has(t)) score += 1;
       }
-      if (score > bestScore) {
+      if (score >= minRequired && score > bestScore) {
         bestScore = score;
         best = entry;
       }

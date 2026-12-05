@@ -38,4 +38,33 @@ describe("deltaDiff", () => {
     expect(delta.text).toContain("- ");
     expect(delta.text).toContain("~ ");
   });
+
+  it("disambiguates duplicate role::name entries when reporting value changes", () => {
+    const store = new ArtifactStore();
+    const prev = buildPrunedSnapshot(
+      {
+        role: "WebArea",
+        children: [
+          { role: "searchbox", name: "Search Wikipedia", value: "", selector: "#searchInput" },
+          { role: "searchbox", name: "Search Wikipedia", value: "", selector: "[data-kf-id=\"kf-2\"]" },
+        ],
+      },
+      store,
+    );
+
+    const next = buildPrunedSnapshot(
+      {
+        role: "WebArea",
+        children: [
+          { role: "searchbox", name: "Search Wikipedia", value: "Chromium", selector: "#searchInput" },
+          { role: "searchbox", name: "Search Wikipedia", value: "", selector: "[data-kf-id=\"kf-2\"]" },
+        ],
+      },
+      store,
+    );
+
+    const delta = diffSnapshots(prev, next);
+    expect(delta.changed).toHaveLength(1);
+    expect(delta.changed[0]).toContain("Chromium");
+  });
 });

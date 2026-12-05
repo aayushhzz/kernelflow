@@ -89,4 +89,38 @@ describe("NetworkTap", () => {
 
     tap.detach();
   });
+
+  it("flush() waits for slow in-flight res.body() before getExchanges()", async () => {
+    const tap = new NetworkTap({
+      id: "page-slow",
+      url: () => "https://app.example.com",
+      goto: async () => {},
+      evaluate: async () => {
+        throw new Error("unused");
+      },
+      addRequestInterceptor: async () => async () => {},
+      onResponse: (listener) => {
+        void listener({
+          url: "https://app.example.com/api/slow",
+          method: "GET",
+          status: 200,
+          requestHeaders: {},
+          requestBody: null,
+          responseHeaders: { "content-type": "application/json" },
+          body: async () => {
+            await new Promise((r) => setTimeout(r, 40));
+            return JSON.stringify({ ok: true });
+          },
+        });
+        return () => {};
+      },
+      close: async () => {},
+    });
+
+    expect(tap.getExchanges()).toHaveLength(0);
+    await tap.flush();
+    expect(tap.getExchanges()).toHaveLength(1);
+    expect(tap.getExchanges()[0]?.responseJson).toEqual({ ok: true });
+    tap.detach();
+  });
 });

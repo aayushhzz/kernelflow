@@ -49,10 +49,16 @@ function tryParseJson(raw: string | null): unknown {
 
 export class NetworkTap {
   private readonly exchanges: CapturedExchange[] = [];
+  private readonly pending = new Set<Promise<void>>();
   private readonly unsubscribe: () => void;
 
   constructor(page: PageHandle) {
-    this.unsubscribe = page.onResponse((res) => this.handleResponse(res));
+    this.unsubscribe = page.onResponse((res) => {
+      const p = this.handleResponse(res).finally(() => {
+        this.pending.delete(p);
+      });
+      this.pending.add(p);
+    });
   }
 
   private async handleResponse(res: NetworkResponseEvent): Promise<void> {
@@ -92,6 +98,12 @@ export class NetworkTap {
 
   getExchanges(): CapturedExchange[] {
     return [...this.exchanges];
+  }
+
+  async flush(): Promise<void> {
+    while (this.pending.size > 0) {
+      await Promise.all([...this.pending]);
+    }
   }
 
   clear(): void {

@@ -24,6 +24,23 @@ function isDynamicIdSegment(seg: string): boolean {
   return hasDigit || hasBase64Punct || (hasUpperAndLower && !seg.includes("-"));
 }
 
+function normalizeSegment(seg: string): string {
+  if (!seg) return seg;
+  if (isDynamicIdSegment(seg)) return "{id}";
+  const dotIdx = seg.lastIndexOf(".");
+  if (dotIdx > 0) {
+    const stem = seg.slice(0, dotIdx);
+    const ext = seg.slice(dotIdx);
+    if (
+      /^\.[a-z0-9]{1,8}$/i.test(ext) &&
+      (NUMERIC_ID.test(stem) || UUID_SEGMENT.test(stem) || HEX_HASH.test(stem))
+    ) {
+      return `{id}${ext}`;
+    }
+  }
+  return seg;
+}
+
 export function normalizePath(path: string): string {
   let pathname = path;
   if (/^https?:\/\//i.test(path)) {
@@ -37,10 +54,7 @@ export function normalizePath(path: string): string {
     if (qIdx !== -1) pathname = path.slice(0, qIdx);
   }
 
-  return pathname
-    .split("/")
-    .map((seg) => (isDynamicIdSegment(seg) ? "{id}" : seg))
-    .join("/");
+  return pathname.split("/").map(normalizeSegment).join("/");
 }
 
 function parseGraphqlPayload(body: unknown): { operationName?: string | null; query?: string } | null {

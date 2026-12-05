@@ -109,7 +109,29 @@ export async function captureDomAxTree(page: PageHandle): Promise<AxNode> {
       return (el.textContent ?? "").replace(/\s+/g, " ").trim();
     }
 
-    function build(el: Element): AxNode {
+    function isHidden(el: Element): boolean {
+      const tag = el.tagName.toLowerCase();
+      if (tag === "script" || tag === "style" || tag === "noscript" || tag === "template") {
+        return true;
+      }
+      if (el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true") {
+        return true;
+      }
+      if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+        const style = window.getComputedStyle(el);
+        if (
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          style.visibility === "collapse"
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function build(el: Element): AxNode | null {
+      if (isHidden(el)) return null;
       const role = inferRole(el);
       const name = inferName(el);
       let selector: string | undefined;
@@ -126,17 +148,23 @@ export async function captureDomAxTree(page: PageHandle): Promise<AxNode> {
           : undefined;
       const children: AxNode[] = [];
       for (const child of Array.from(el.children)) {
-        children.push(build(child));
+        const built = build(child);
+        if (built) children.push(built);
       }
       return { role, name, value, selector, children };
     }
 
     const body = document.body;
     if (!body) return { role: "WebArea", name: document.title, children: [] };
+    const children: AxNode[] = [];
+    for (const child of Array.from(body.children)) {
+      const built = build(child);
+      if (built) children.push(built);
+    }
     return {
       role: "WebArea",
       name: document.title,
-      children: Array.from(body.children).map(build),
+      children,
     };
   });
 }

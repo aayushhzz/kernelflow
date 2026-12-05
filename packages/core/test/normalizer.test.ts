@@ -13,6 +13,12 @@ describe("normalizer", () => {
       "/api/v1/organization-settings/internationalization",
     );
     expect(normalizePath("/v2/projects/my-project?page=2")).toBe("/v2/projects/my-project");
+    expect(normalizePath("https://hacker-news.firebaseio.com/v0/item/50772169.json")).toBe(
+      "/v0/item/{id}.json",
+    );
+    expect(normalizePath("https://hacker-news.firebaseio.com/v0/topstories.json")).toBe(
+      "/v0/topstories.json",
+    );
   });
 
   it("graphql operation extraction", () => {

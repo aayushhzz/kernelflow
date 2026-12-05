@@ -72,7 +72,21 @@ async function runInPageFetch(
           init.headers = { "content-type": "application/json" };
           init.body = typeof fetchBody === "string" ? fetchBody : JSON.stringify(fetchBody);
         }
-        const res = await fetch(fetchUrl, init);
+        let res: Response;
+        try {
+          res = await fetch(fetchUrl, init);
+        } catch (firstErr) {
+          let isCrossOrigin = false;
+          try {
+            isCrossOrigin =
+              typeof window !== "undefined" &&
+              new URL(fetchUrl, window.location.href).origin !== window.location.origin;
+          } catch {
+            isCrossOrigin = false;
+          }
+          if (!isCrossOrigin) throw firstErr;
+          res = await fetch(fetchUrl, { ...init, credentials: "same-origin" });
+        }
         const bodyText = await res.text();
         return { ok: res.ok, status: res.status, bodyText };
       } catch (err) {
@@ -188,6 +202,7 @@ export class ThreeTierRouter {
       if (trajectory && healer.escalate("tier2_trajectory", fallbackReason ?? "no_tier1_endpoint")) {
         const beforeCount = subtask.tap.getExchanges().length;
         const replay = await trajectoryStore.replay(trajectory, trajectoryExecutor);
+        await subtask.tap.flush();
         await trajectoryStore.save();
         if (replay.ok) {
           const captured = subtask.tap
@@ -209,6 +224,7 @@ export class ThreeTierRouter {
     healer.escalate("tier3_semantic_ui", fallbackReason ?? "no_cached_plan");
     const beforeCount = subtask.tap.getExchanges().length;
     const data = await tier3Fallback();
+    await subtask.tap.flush();
     const afterExchanges = subtask.tap.getExchanges().slice(beforeCount);
 
     const promotable = [...afterExchanges]

@@ -1,4 +1,5 @@
 import type { FieldDiff, MutationPreview, RiskLevel } from "../types.js";
+import { redactSensitiveFields } from "./auditLogger.js";
 
 const MEDIUM_RISK_FIELD_RE = /(?:price|amount|cost|role|permission|perm|email|owner|admin)/i;
 
@@ -86,10 +87,13 @@ export function buildMutationPreview(opts: {
   denyFields?: string[];
 }): MutationPreview {
   const method = opts.method.toUpperCase();
+  const safeBefore =
+    opts.before === undefined ? undefined : redactSensitiveFields(opts.before, opts.denyFields);
+  const safeAfter = redactSensitiveFields(opts.after, opts.denyFields);
   return {
     method,
     url: opts.url,
-    payloadDiff: computePayloadDiff(opts.before, opts.after),
+    payloadDiff: computePayloadDiff(safeBefore, safeAfter),
     riskLevel: classifyRisk({ method, payload: opts.after, denyFields: opts.denyFields }),
   };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildPrunedSnapshot, resolveRefWithRecovery } from "../src/snapshot/axSnapshot.js";
+import { buildPrunedSnapshot, captureDomAxTree, resolveRefWithRecovery } from "../src/snapshot/axSnapshot.js";
 import { ArtifactStore } from "../src/snapshot/artifactStore.js";
-import { StaleRefError, type AxNode } from "../src/types.js";
+import { StaleRefError, type AxNode, type PageHandle } from "../src/types.js";
 
 describe("axSnapshot", () => {
   it("prunes and assigns refs", () => {
@@ -76,5 +76,101 @@ describe("axSnapshot", () => {
         resnapshot: async () => emptySnap,
       }),
     ).rejects.toThrow(StaleRefError);
+  });
+
+  it("captureDomAxTree skips hidden DOM subtrees", async () => {
+    type StubEl = {
+      tagName: string;
+      id: string;
+      textContent: string;
+      attrs: Record<string, string>;
+      display?: string;
+      visibility?: string;
+      children: StubEl[];
+      getAttribute: (k: string) => string | null;
+      hasAttribute: (k: string) => boolean;
+      setAttribute: (k: string, v: string) => void;
+    };
+
+    const makeEl = (
+      tagName: string,
+      opts: {
+        id?: string;
+        text?: string;
+        attrs?: Record<string, string>;
+        display?: string;
+        visibility?: string;
+        children?: StubEl[];
+      } = {},
+    ): StubEl => {
+      const attrs = { ...(opts.attrs ?? {}) };
+      return {
+        tagName,
+        id: opts.id ?? "",
+        textContent: opts.text ?? "",
+        attrs,
+        display: opts.display,
+        visibility: opts.visibility,
+        children: opts.children ?? [],
+        getAttribute: (k) => (k in attrs ? attrs[k]! : null),
+        hasAttribute: (k) => k in attrs,
+        setAttribute: (k, v) => {
+          attrs[k] = v;
+        },
+      };
+    };
+
+    const body = makeEl("BODY", {
+      children: [
+        makeEl("BUTTON", { id: "visible-btn", text: "Visible" }),
+        makeEl("DIV", {
+          display: "none",
+          children: [makeEl("BUTTON", { id: "none-btn", text: "HiddenDisplay" })],
+        }),
+        makeEl("DIV", {
+          visibility: "hidden",
+          children: [makeEl("BUTTON", { id: "vis-btn", text: "HiddenVis" })],
+        }),
+        makeEl("BUTTON", { id: "attr-hidden", text: "HiddenAttr", attrs: { hidden: "" } }),
+        makeEl("BUTTON", { id: "aria-hidden", text: "AriaHidden", attrs: { "aria-hidden": "true" } }),
+        makeEl("SCRIPT", { text: "console.log(1)" }),
+        makeEl("TEMPLATE", { children: [makeEl("BUTTON", { id: "tpl-btn", text: "TemplateBtn" })] }),
+      ],
+    });
+
+    const prevDoc = (globalThis as Record<string, unknown>).document;
+    const prevWin = (globalThis as Record<string, unknown>).window;
+    (globalThis as Record<string, unknown>).document = { title: "Test", body };
+    (globalThis as Record<string, unknown>).window = {
+      getComputedStyle: (el: StubEl) => ({
+        display: el.display ?? "block",
+        visibility: el.visibility ?? "visible",
+      }),
+    };
+
+    try {
+      const page: PageHandle = {
+        id: "page-hidden-test",
+        url: () => "https://example.com",
+        goto: async () => {},
+        evaluate: async <T>(
+          fn: string | ((arg?: unknown) => T | Promise<T>),
+          arg?: unknown,
+        ): Promise<T> => {
+          if (typeof fn === "string") throw new Error("string evaluate unsupported in test");
+          return await fn(arg);
+        },
+        addRequestInterceptor: async () => async () => {},
+        onResponse: () => () => {},
+        close: async () => {},
+      };
+      const tree = await captureDomAxTree(page);
+      const snap = buildPrunedSnapshot(tree, new ArtifactStore());
+      expect(Object.values(snap.refs)).toHaveLength(1);
+      expect(snap.refs["@e1"]?.name).toBe("Visible");
+    } finally {
+      (globalThis as Record<string, unknown>).document = prevDoc;
+      (globalThis as Record<string, unknown>).window = prevWin;
+    }
   });
 });

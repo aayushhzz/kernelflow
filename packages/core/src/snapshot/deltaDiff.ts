@@ -10,16 +10,21 @@ function describeTarget(target: RefTarget): string {
   return `[${target.role}] ${JSON.stringify(target.name)}${val}`;
 }
 
-export function diffSnapshots(prev: Snapshot, next: Snapshot): Delta {
-  const prevMap = new Map<string, RefTarget>();
-  for (const target of Object.values(prev.refs)) {
-    prevMap.set(identityKey(target), target);
+function buildIdentityMap(snapshot: Snapshot): Map<string, RefTarget> {
+  const counts = new Map<string, number>();
+  const map = new Map<string, RefTarget>();
+  for (const target of Object.values(snapshot.refs)) {
+    const base = identityKey(target);
+    const idx = counts.get(base) ?? 0;
+    counts.set(base, idx + 1);
+    map.set(`${base}#${idx}`, target);
   }
+  return map;
+}
 
-  const nextMap = new Map<string, RefTarget>();
-  for (const target of Object.values(next.refs)) {
-    nextMap.set(identityKey(target), target);
-  }
+export function diffSnapshots(prev: Snapshot, next: Snapshot): Delta {
+  const prevMap = buildIdentityMap(prev);
+  const nextMap = buildIdentityMap(next);
 
   const added: string[] = [];
   const removed: string[] = [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyRisk, computePayloadDiff } from "../src/mutation/diffPreview.js";
+import { buildMutationPreview, classifyRisk, computePayloadDiff } from "../src/mutation/diffPreview.js";
 
 describe("diffPreview", () => {
   it("risk classification", () => {
@@ -30,5 +30,24 @@ describe("diffPreview", () => {
       { path: "name", before: "Old", after: "New" },
       { path: "tag", before: undefined, after: "a" },
     ]);
+  });
+
+  it("redacts secrets and denyFields in buildMutationPreview payloadDiff", () => {
+    const preview = buildMutationPreview({
+      method: "POST",
+      url: "https://api.example.com/auth",
+      before: { password: "old-secret", customSecret: "old-deny", name: "Alice" },
+      after: { password: "new-secret", api_key: "tok-123", customSecret: "new-deny", name: "Bob" },
+      denyFields: ["customSecret"],
+    });
+
+    const serialized = JSON.stringify(preview.payloadDiff);
+    expect(serialized).not.toContain("old-secret");
+    expect(serialized).not.toContain("new-secret");
+    expect(serialized).not.toContain("tok-123");
+    expect(serialized).not.toContain("old-deny");
+    expect(serialized).not.toContain("new-deny");
+    expect(serialized).toContain("[REDACTED]");
+    expect(preview.payloadDiff).toContainEqual({ path: "name", before: "Alice", after: "Bob" });
   });
 });

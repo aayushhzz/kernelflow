@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { createServer } from "node:http";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -161,6 +162,57 @@ describe.skipIf(!hasChromium)("ThreeTierRouter integration", () => {
       expect(allowedStatus).toBe(200);
     } finally {
       await client.closeProfile("router-res", { saveChanges: false });
+    }
+  }, 30_000);
+
+  it("tier1 replays cross-origin Access-Control-Allow-Origin: * endpoints without CORS credential failure", async () => {
+    const corsServer = createServer((_req, res) => {
+      res.writeHead(200, {
+        "content-type": "application/json",
+        "access-control-allow-origin": "*",
+      });
+      res.end(JSON.stringify({ ok: true, source: "wildcard-cors" }));
+    });
+    await new Promise<void>((resolve) => corsServer.listen(0, "127.0.0.1", resolve));
+    const addr = corsServer.address();
+    const corsPort = typeof addr === "object" && addr ? addr.port : 0;
+    const corsUrl = `http://127.0.0.1:${corsPort}/public.json`;
+
+    const dataDir = await mkdtemp(join(tmpdir(), "kf-router-cors-"));
+    tempDirs.push(dataDir);
+
+    const client = new KernelFlowClient({
+      provider: new LocalCdpProvider({ headless: true }),
+      dataDir,
+    });
+    await client.openProfile({ profileId: "router-cors" });
+    const sub = await client.spawnSubtask("router-cors", { mode: "read_only" });
+
+    try {
+      await sub.page.goto(app.baseUrl);
+      const first = await client.query({
+        subtaskId: sub.id,
+        intent: "fetch public cors json",
+        tier3Fallback: async () =>
+          sub.page.evaluate(async (u) => {
+            const r = await fetch(u as string);
+            return r.json();
+          }, corsUrl),
+      });
+      expect(first.tier).toBe("tier3_semantic_ui");
+
+      const second = await client.query({
+        subtaskId: sub.id,
+        intent: "fetch public cors json",
+        tier3Fallback: async () => {
+          throw new Error("should not fall back to tier3");
+        },
+      });
+      expect(second.tier).toBe("tier1_api_fetch");
+      expect(second.data).toEqual({ ok: true, source: "wildcard-cors" });
+    } finally {
+      await client.closeProfile("router-cors", { saveChanges: false });
+      await new Promise<void>((resolve) => corsServer.close(() => resolve()));
     }
   }, 30_000);
 });

@@ -119,9 +119,13 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
 
   if (cmd === "audit" && sub === "tail") {
     const profile = readFlag(rest, "--profile");
-    const limit = Number(readFlag(rest, "--limit") ?? 20);
+    const limitRaw = readFlag(rest, "--limit");
+    const limit = limitRaw === undefined ? 20 : Number(limitRaw);
     if (!profile) {
       return { ok: false, error: "audit tail requires --profile <id>" };
+    }
+    if (!Number.isInteger(limit) || limit < 0) {
+      return { ok: false, error: "audit tail --limit must be a non-negative integer" };
     }
     return { ok: true, command: "audit:tail", profile, limit, dataDir };
   }
@@ -198,7 +202,8 @@ export async function runCli(argv: string[], io: RunCliIO = {}): Promise<number>
     case "audit:tail": {
       const logger = new AuditLogger({ dataDir: parsed.dataDir, profileId: parsed.profile });
       const entries = await logger.readAll();
-      stdout(JSON.stringify(entries.slice(-parsed.limit), null, 2));
+      const tailed = parsed.limit === 0 ? [] : entries.slice(-parsed.limit);
+      stdout(JSON.stringify(tailed, null, 2));
       return 0;
     }
 
