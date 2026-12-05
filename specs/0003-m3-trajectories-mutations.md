@@ -1,6 +1,6 @@
 # Spec 0003: M3 — Tier 2 trajectories + safe mutation engine
 
-Status: draft
+Status: done
 Depends on: 0002
 Source: Doc 1 §2 (router/trajectoryStore, fallbackHealer, mutation/*), §3 mutate, §4 Milestone 3
 
@@ -27,14 +27,14 @@ mutate(i: { subtaskId: string; intent: string; payload: unknown; mode: MutationM
 - Audit: append-only `<dataDir>/<profileId>/audit.jsonl`, one Zod-validated line per attempt (any status), payload values for denied/secret-looking fields redacted.
 
 ## Acceptance Criteria
-- [ ] Recorded trajectory replays deterministically and aborts to Tier 3 on assertion failure (test: packages/core/test/trajectoryStore.test.ts › "replay and abort on drift")
-- [ ] Healer escalates at most twice and never revisits a tier (test: packages/core/test/fallbackHealer.test.ts › "bounded escalation")
-- [ ] read_only subtask: POST/PATCH/DELETE return status blocked and nothing reaches the server (test: packages/core/test/mutation.int.test.ts › "read_only blocks writes")
-- [ ] dry_run returns payloadDiff, status previewed, and the fixture server sees zero mutations (test: packages/core/test/mutation.int.test.ts › "dry_run previews without mutating")
-- [ ] enforce commits, verifies post-assertion, and writes one audit line (test: packages/core/test/mutation.int.test.ts › "enforce commits verifies and audits")
-- [ ] Failed post-assertion yields status failed and verified false, never committed (test: packages/core/test/mutation.int.test.ts › "post-assertion failure is not success")
-- [ ] High-risk mutation with requireApprovalAbove is held_for_approval until approveMutation (test: packages/core/test/policyEngine.test.ts › "hitl hold and approve")
-- [ ] Risk classifier matches the rules above (test: packages/core/test/diffPreview.test.ts › "risk classification")
+- [x] Recorded trajectory replays deterministically and aborts to Tier 3 on assertion failure (test: packages/core/test/trajectoryStore.test.ts › "replay and abort on drift")
+- [x] Healer escalates at most twice and never revisits a tier (test: packages/core/test/fallbackHealer.test.ts › "bounded escalation")
+- [x] read_only subtask: POST/PATCH/DELETE return status blocked and nothing reaches the server (test: packages/core/test/mutation.int.test.ts › "read_only blocks writes")
+- [x] dry_run returns payloadDiff, status previewed, and the fixture server sees zero mutations (test: packages/core/test/mutation.int.test.ts › "dry_run previews without mutating")
+- [x] enforce commits, verifies post-assertion, and writes one audit line (test: packages/core/test/mutation.int.test.ts › "enforce commits verifies and audits")
+- [x] Failed post-assertion yields status failed and verified false, never committed (test: packages/core/test/mutation.int.test.ts › "post-assertion failure is not success")
+- [x] High-risk mutation with requireApprovalAbove is held_for_approval until approveMutation (test: packages/core/test/policyEngine.test.ts › "hitl hold and approve")
+- [x] Risk classifier matches the rules above (test: packages/core/test/diffPreview.test.ts › "risk classification")
 
 ## Verify
 ```bash
@@ -47,3 +47,4 @@ bash harness/checks.sh
 
 ## Open Questions
 - Should approvals expire (TTL) and be bound to the exact payload hash? Proposal: yes, 15 min, hash-bound.
+  - Resolved (2026-12-05): adopted proposal — 15-minute TTL, SHA-256 payload-hash bound.

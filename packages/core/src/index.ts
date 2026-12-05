@@ -8,27 +8,39 @@ export {
   type Delta,
   type EndpointEntry,
   type ExecutionTier,
+  type FieldDiff,
   type InterceptedRequest,
   type JsonSchemaLike,
   type JsonSchemaType,
   type KernelFlowErrorCode,
+  type MutationMode,
+  type MutationPreview,
+  type MutationResult,
+  type MutationStatus,
   type NetworkResponseEvent,
   type OpenSessionOptions,
   type PageHandle,
+  type Policy,
+  type PostAssertion,
   type RefId,
   type RefTarget,
   type RequestInterceptor,
   type RequestRouteDecision,
   type ResponseListener,
+  type RiskLevel,
   type SessionHandle,
   type Snapshot,
   type SubtaskMode,
+  type Trajectory,
+  type TrajectoryAssertion,
+  type TrajectoryStep,
   type UiAction,
 } from "./types.js";
 
 export {
   KernelFlowClient,
   type KernelFlowClientOptions,
+  type MutateInput,
   type ObserveAndActInput,
   type QueryInput,
 } from "./client.js";
@@ -93,8 +105,33 @@ export {
 } from "./snapshot/axSnapshot.js";
 export { diffSnapshots } from "./snapshot/deltaDiff.js";
 
+export { FallbackHealer, type EscalationRecord } from "./router/fallbackHealer.js";
 export {
   ThreeTierRouter,
   type QueryResult,
   type RouterQueryInput,
 } from "./router/threeTierRouter.js";
+export {
+  TrajectoryStore,
+  type TrajectoryReplayExecutor,
+  type TrajectoryReplayResult,
+  type TrajectoryStoreOptions,
+} from "./router/trajectoryStore.js";
+
+export {
+  AuditLogger,
+  redactSensitiveFields,
+  type AuditEntry,
+  type AuditLoggerOptions,
+} from "./mutation/auditLogger.js";
+export {
+  buildMutationPreview,
+  classifyRisk,
+  computePayloadDiff,
+} from "./mutation/diffPreview.js";
+export { MutationGate, type ExecuteMutationInput } from "./mutation/mutationGate.js";
+export {
+  PolicyEngine,
+  type ApprovalRecord,
+  type PolicyEvaluationResult,
+} from "./mutation/policyEngine.js";

@@ -3,6 +3,8 @@ import type { EndpointRegistry } from "../network/endpointRegistry.js";
 import type { AuthMutex } from "../runtime/authMutex.js";
 import type { SubtaskHandle } from "../runtime/subtaskPool.js";
 import type { EndpointEntry, ExecutionTier } from "../types.js";
+import { FallbackHealer } from "./fallbackHealer.js";
+import type { TrajectoryReplayExecutor, TrajectoryStore } from "./trajectoryStore.js";
 
 export interface QueryResult {
   data: unknown;
@@ -14,6 +16,8 @@ export interface RouterQueryInput {
   subtask: SubtaskHandle;
   profileId: string;
   registry: EndpointRegistry;
+  trajectoryStore?: TrajectoryStore;
+  trajectoryExecutor?: TrajectoryReplayExecutor;
   intent: string;
   params?: Record<string, unknown>;
   schema?: ZodTypeAny;
@@ -88,6 +92,14 @@ function shouldFallbackStatus(status: number): boolean {
   return status === 401 || status === 403 || status === 422 || status >= 500 || status === 0;
 }
 
+function extractSite(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return url;
+  }
+}
+
 export class ThreeTierRouter {
   private readonly authMutex: AuthMutex;
 
@@ -96,14 +108,25 @@ export class ThreeTierRouter {
   }
 
   async query(input: RouterQueryInput): Promise<QueryResult> {
-    const { subtask, profileId, registry, intent, params, schema, tier3Fallback, onAuthRefresh } =
-      input;
+    const {
+      subtask,
+      profileId,
+      registry,
+      trajectoryStore,
+      trajectoryExecutor,
+      intent,
+      params,
+      schema,
+      tier3Fallback,
+      onAuthRefresh,
+    } = input;
 
+    const healer = new FallbackHealer(2);
     let fallbackReason: string | undefined;
 
     // Tier 1: in-page fetch() replay of promoted endpoint
     const entry = registry.matchIntent(intent);
-    if (entry) {
+    if (entry && healer.enter("tier1_api_fetch")) {
       const replayUrl = buildReplayUrl(entry, params);
       let fetchRes = await runInPageFetch(subtask, replayUrl, entry.method);
 
@@ -158,9 +181,32 @@ export class ThreeTierRouter {
       await registry.save();
     }
 
-    // Tier 2: no-op slot until Spec 0003
+    // Tier 2: cached UI trajectory replay (escalates to Tier 3 on first assertion drift)
+    if (trajectoryStore && trajectoryExecutor) {
+      const site = extractSite(subtask.page.url());
+      const trajectory = trajectoryStore.match(site, intent);
+      if (trajectory && healer.escalate("tier2_trajectory", fallbackReason ?? "no_tier1_endpoint")) {
+        const beforeCount = subtask.tap.getExchanges().length;
+        const replay = await trajectoryStore.replay(trajectory, trajectoryExecutor);
+        await trajectoryStore.save();
+        if (replay.ok) {
+          const captured = subtask.tap
+            .getExchanges()
+            .slice(beforeCount)
+            .reverse()
+            .find((ex) => ex.status >= 200 && ex.status < 300);
+          return {
+            data: captured ? captured.responseJson : { replayed: true },
+            tier: "tier2_trajectory",
+            ...(fallbackReason ? { fallbackReason } : {}),
+          };
+        }
+        fallbackReason = replay.reason ?? "trajectory_drift";
+      }
+    }
 
     // Tier 3: UI fallback + capture & promote new endpoint
+    healer.escalate("tier3_semantic_ui", fallbackReason ?? "no_cached_plan");
     const beforeCount = subtask.tap.getExchanges().length;
     const data = await tier3Fallback();
     const afterExchanges = subtask.tap.getExchanges().slice(beforeCount);

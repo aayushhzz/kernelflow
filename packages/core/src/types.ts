@@ -171,3 +171,69 @@ export type UiAction =
   | { type: "click"; ref: RefId }
   | { type: "fill"; ref: RefId; value: string }
   | { type: "goto"; url: string };
+
+export type MutationMode = "dry_run" | "enforce";
+export type MutationStatus =
+  | "previewed"
+  | "held_for_approval"
+  | "committed"
+  | "blocked"
+  | "failed";
+export type RiskLevel = "low" | "medium" | "high";
+
+export interface FieldDiff {
+  path: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface MutationPreview {
+  method: string;
+  url: string;
+  payloadDiff: FieldDiff[];
+  riskLevel: RiskLevel;
+}
+
+export interface Policy {
+  allowDomains?: string[];
+  denyMethods?: string[];
+  denyFields?: string[];
+  requireApprovalAbove?: "low" | "medium";
+}
+
+export interface PostAssertion {
+  status?: number;
+  stateQuery?: string;
+  expect?: unknown;
+}
+
+export interface MutationResult {
+  status: MutationStatus;
+  preview: MutationPreview;
+  auditId?: string;
+  verified?: boolean;
+  approvalId?: string;
+  reason?: string;
+  responseData?: unknown;
+}
+
+export interface TrajectoryAssertion {
+  urlIncludes?: string;
+  textIncludes?: string;
+  selectorExists?: string;
+}
+
+export interface TrajectoryStep {
+  action: UiAction;
+  assertion?: TrajectoryAssertion;
+}
+
+export interface Trajectory {
+  id: string;
+  site: string;
+  intent: string;
+  steps: TrajectoryStep[];
+  createdAt: number;
+  lastOkAt: number;
+  failures: number;
+}
