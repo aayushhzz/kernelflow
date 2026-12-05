@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "npm run build -w @kernelflow/core && npm run build --workspaces --if-present",
     "lint:specs": "node scripts/check-specs.mjs",
+    "demo": "node scripts/local-demo.mjs",
     "checks": "bash harness/checks.sh"
   },
   "devDependencies": {
