@@ -1,0 +1,16 @@
+{
+  "allow_write": ["packages/**", "specs/**", "docs/**", "reports/**", "README.md", "AGENTS.md", "harness/PROGRESS.md", "harness/HARNESS-LOG.md", "harness/PROPOSALS.md"],
+  "deny_write": ["harness/walls.json", "harness/hooks/**", "harness/run.py", "harness/sdk_walls.py", "harness/run.ts", "harness/sdk_walls.ts", "harness/ma/**", "harness/IMPROVE.md", "harness/traces/**", "harness/status.json", ".claude/settings.json", ".env", ".env.*", "package-lock.json", "node_modules/**"],
+  "allow_read": ["**"],
+  "deny_read": [".env", ".env.*", "**/*.pem"],
+  "allow_bash": ["npm test", "npm run test", "npm run typecheck", "npm run build", "npm run lint:specs", "npm run bench", "npx vitest", "npx tsc", "node scripts/check-specs.mjs", "bash harness/checks.sh", "git status", "git diff", "git add", "git commit", "git log", "git show", "ls"],
+  "deny_bash": ["rm -rf", "git push --force", "git push -f", "git reset --hard", "git clean", "npm publish"],
+  "allow_tools": [],
+  "ask": [
+    "Edit(harness/checks.sh)", "Write(harness/checks.sh)", "Edit(harness/contract.md)", "Write(harness/contract.md)",
+    "Edit(scripts/**)", "Write(scripts/**)", "Edit(vitest.config.ts)", "Write(vitest.config.ts)",
+    "Edit(tsconfig*.json)", "Write(tsconfig*.json)", "Edit(**/package.json)", "Write(**/package.json)",
+    "Bash(git push:*)", "Bash(npm install:*)", "Bash(npm i:*)", "Bash(npx playwright install:*)"
+  ],
+  "network_allow": ["www.npmjs.com", "github.com", "raw.githubusercontent.com", "modelcontextprotocol.io", "playwright.dev", "onkernel.com", "docs.onkernel.com", "zod.dev", "vitest.dev"]
+}
