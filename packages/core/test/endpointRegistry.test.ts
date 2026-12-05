@@ -66,4 +66,29 @@ describe("EndpointRegistry", () => {
     await regB.load();
     expect(regB.matchIntent("list orders")).toBeNull();
   });
+
+  it("merges optional fields across array items without false schema mismatches", async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), "kf-reg-"));
+    dirs.push(dataDir);
+
+    const reg = new EndpointRegistry({ dataDir, profileId: "hf" });
+    const entry = reg.promote(
+      {
+        method: "GET",
+        urlTemplate: "/api/models",
+        gqlOperation: null,
+        status: 200,
+        requestBody: null,
+        responseJson: [
+          { id: "m1", likes: 10, pipeline_tag: "image-text-to-text" },
+          { id: "m2", likes: 5 },
+        ],
+        ts: Date.now(),
+      },
+      { intent: "search models", sampleUrl: "https://huggingface.co/api/models" },
+    );
+
+    expect(reg.validateResponse(entry.key, [{ id: "m3", likes: 1 }]).ok).toBe(true);
+    expect(reg.validateResponse(entry.key, [{ id: "m4", likes: "bad" }]).ok).toBe(false);
+  });
 });

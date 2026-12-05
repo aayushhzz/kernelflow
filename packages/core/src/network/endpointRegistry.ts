@@ -31,13 +31,39 @@ const PersistedRegistrySchema = z.object({
   entries: z.array(EndpointEntrySchema),
 });
 
+function mergeSchemas(a: JsonSchemaLike, b: JsonSchemaLike): JsonSchemaLike {
+  if (a.type === "unknown") return b;
+  if (b.type === "unknown") return a;
+  if (a.type !== b.type) return { type: "unknown" };
+  if (a.type === "object" && b.type === "object") {
+    const propsA = a.properties ?? {};
+    const propsB = b.properties ?? {};
+    const mergedProps: Record<string, JsonSchemaLike> = { ...propsA };
+    for (const [k, v] of Object.entries(propsB)) {
+      mergedProps[k] = k in mergedProps ? mergeSchemas(mergedProps[k]!, v) : v;
+    }
+    const reqB = new Set(b.required ?? []);
+    const mergedReq = (a.required ?? []).filter((k) => reqB.has(k));
+    return { type: "object", properties: mergedProps, required: mergedReq };
+  }
+  if (a.type === "array" && b.type === "array") {
+    return {
+      type: "array",
+      items: a.items && b.items ? mergeSchemas(a.items, b.items) : { type: "unknown" },
+    };
+  }
+  return a;
+}
+
 export function inferSchema(value: unknown): JsonSchemaLike {
   if (value === null) return { type: "null" };
   if (Array.isArray(value)) {
-    return {
-      type: "array",
-      items: value.length > 0 ? inferSchema(value[0]) : { type: "unknown" },
-    };
+    if (value.length === 0) return { type: "array", items: { type: "unknown" } };
+    let itemSchema = inferSchema(value[0]);
+    for (let i = 1; i < value.length; i++) {
+      itemSchema = mergeSchemas(itemSchema, inferSchema(value[i]));
+    }
+    return { type: "array", items: itemSchema };
   }
   switch (typeof value) {
     case "string":
@@ -171,7 +197,9 @@ export class EndpointRegistry {
       sampleUrl: opts.sampleUrl ?? exchange.url ?? exchange.urlTemplate,
       gqlOperation: exchange.gqlOperation,
       intentTags: [...tags],
-      schema: existing?.schema ?? inferSchema(exchange.responseJson),
+      schema: existing
+        ? mergeSchemas(existing.schema, inferSchema(exchange.responseJson))
+        : inferSchema(exchange.responseJson),
       samples: (existing?.samples ?? 0) + 1,
       lastOkAt: Date.now(),
       failures: existing?.failures ?? 0,
